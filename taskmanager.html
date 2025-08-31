@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Task Manager</title>
+  <style>
+    :root{
+      --bg:#faf6ff; --bg2:#fdf2f8; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+      --accent:#8b5cf6; /* violet */
+      --accent-2:#ec4899; /* pink */
+      --border:#e5e7eb; --danger:#ef4444; --ok:#10b981; --warn:#f59e0b;
+      --shadow:0 14px 34px rgba(0,0,0,.08);
+      --chip:#ede9fe;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0f1024; --bg2:#1b1030; --card:#0f172a; --text:#e5e7eb; --muted:#9ca3af;
+        --accent:#a78bfa; --accent-2:#f472b6; --border:#1f2937; --danger:#f87171; --ok:#34d399; --warn:#fbbf24;
+        --shadow:0 14px 34px rgba(0,0,0,.5); --chip:#221a3a;
+      }
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100dvh; display:grid; place-items:center; padding:24px;
+      background: radial-gradient(900px 300px at 10% -20%, var(--bg2), transparent 60%),
+                  radial-gradient(900px 300px at 90% -20%, var(--bg), transparent 60%),
+                  var(--bg);
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    .app{
+      width:min(900px,95vw); background:var(--card); border:1px solid var(--border);
+      border-radius:22px; box-shadow:var(--shadow); overflow:hidden; animation:pop .25s ease-out;
+    }
+    @keyframes pop{from{transform:scale(.98);opacity:0} to{transform:scale(1);opacity:1}}
+
+    .header{
+      padding:22px; border-bottom:1px solid var(--border);
+      background:
+        radial-gradient(1200px 220px at 10% -30%, rgba(139,92,246,.18), transparent 60%),
+        radial-gradient(1200px 220px at 90% -30%, rgba(236,72,153,.18), transparent 60%),
+        var(--card);
+    }
+    .title{margin:0 0 14px; color:var(--text); font-size:clamp(20px,2.3vw,28px); font-weight:800; letter-spacing:.2px}
+    .controls{display:grid; grid-template-columns: 1fr auto; gap:10px}
+    @media (max-width:720px){ .controls{ grid-template-columns: 1fr } }
+
+    .row{ display:flex; gap:10px; flex-wrap:wrap }
+    .input, .search, .select, .date{
+      display:flex; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--border);
+      border-radius:12px; background:rgba(0,0,0,.03);
+    }
+    .input input, .search input, .date input, .select select{
+      background:transparent; border:0; outline:0; color:var(--text); font-size:15px;
+    }
+    .btn{
+      background:linear-gradient(90deg, var(--accent), var(--accent-2));
+      color:#fff; border:0; padding:10px 14px; border-radius:12px; font-weight:800; cursor:pointer;
+      transition:transform .05s ease, filter .15s ease;
+    }
+    .btn:active{ transform:translateY(1px) }
+    .btn.secondary{ background:transparent; color:var(--accent); border:1px solid var(--accent) }
+    .btn.danger{ background:var(--danger) }
+
+    .toolbar{
+      display:flex; align-items:center; gap:8px; padding:12px 22px; border-bottom:1px solid var(--border);
+      flex-wrap:wrap; justify-content:space-between;
+    }
+    .filters{display:flex; gap:8px; flex-wrap:wrap}
+    .chip{
+      border:1px solid var(--border); color:var(--accent); background:var(--chip); padding:8px 12px;
+      border-radius:999px; cursor:pointer; font-weight:700; transition:all .15s ease;
+    }
+    .chip.active{ outline:2px solid var(--accent) }
+
+    .sorters{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+    .label{ color:var(--muted); font-size:13px; font-weight:700 }
+    .dropdown, .toggle{
+      border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:rgba(0,0,0,.03);
+      color:var(--text); font-weight:700;
+    }
+    .toggle{ cursor:pointer }
+
+    .list{ list-style:none; margin:0; padding:8px 10px 16px; max-height:62dvh; overflow:auto }
+    .item{
+      display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;
+      padding:12px; margin:8px; border-radius:14px; border:1px solid var(--border); background:rgba(0,0,0,.02);
+      transition:background .2s ease, border-color .2s ease;
+    }
+    .item:hover{ background:rgba(0,0,0,.04) }
+    .item.completed{ opacity:.85 }
+    .item.overdue:not(.completed){ border-color:var(--danger); background:rgba(239,68,68,.06) }
+    .checkbox{ width:22px; height:22px; border-radius:7px; border:2px solid var(--accent); display:grid; place-items:center; cursor:pointer; font-weight:900 }
+    .checkbox.checked{ background:var(--accent); color:#fff }
+
+    .text{ color:var(--text); line-height:1.6; font-weight:700 }
+    .text.completed{ text-decoration:line-through; color:var(--muted) }
+
+    .meta{ color:var(--muted); font-size:12px; display:flex; gap:8px; flex-wrap:wrap }
+    .badge{
+      display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-weight:800; font-size:12px;
+      border:1px solid var(--border); background:#fff;
+    }
+    .p-low{ color:#111827; background:#e5f5ff; border-color:#bee3ff }
+    .p-med{ color:#4b5563; background:#fff7ed; border-color:#ffedd5 }
+    .p-high{ color:#7f1d1d; background:#fee2e2; border-color:#fecaca }
+    .due{ color:var(--muted) }
+    .due.over{ color:var(--danger); font-weight:900 }
+
+    .actions{ display:flex; gap:6px }
+    .iconbtn{
+      background:transparent; border:1px solid var(--border); border-radius:10px; padding:6px 10px;
+      color:var(--muted); cursor:pointer; transition:all .15s ease;
+    }
+    .iconbtn:hover{ border-color:var(--accent); color:var(--accent) }
+    .iconbtn.danger:hover{ border-color:var(--danger); color:var(--danger) }
+
+    .footer{
+      padding:14px 22px; border-top:1px solid var(--border); display:flex;
+      align-items:center; justify-content:space-between; color:var(--muted); flex-wrap:wrap; gap:8px;
+    }
+    .count{font-weight:800; color:var(--text)}
+    .empty{
+      text-align:center; color:var(--muted); padding:32px; border:2px dashed var(--border);
+      border-radius:16px; margin:16px; background:rgba(0,0,0,.02)
+    }
+  </style>
+</head>
+<body>
+  <main class="app" role="application" aria-label="Task Manager">
+    <header class="header">
+      <h1 class="title">Task Manager</h1>
+
+      <div class="controls">
+        <!-- row 1: inputs -->
+        <div class="row">
+          <div class="input" role="group" aria-label="New task">
+            <input id="taskInput" type="text" placeholder="Add a new task… (Enter)" autocomplete="off" />
+          </div>
+          <div class="date"><input id="dueInput" type="date" /></div>
+          <div class="select">
+            <select id="prioInput" aria-label="Priority">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <button class="btn" id="addBtn" aria-label="Add task">Add</button>
+        </div>
+
+        <!-- row 2: search -->
+        <div class="search" role="search">
+          <input id="search" type="search" placeholder="Search tasks…" />
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="filters" role="tablist" aria-label="Filters">
+        <button class="chip active" data-filter="all" role="tab" aria-selected="true">All</button>
+        <button class="chip" data-filter="active" role="tab" aria-selected="false">Active</button>
+        <button class="chip" data-filter="completed" role="tab" aria-selected="false">Completed</button>
+      </div>
+
+      <div class="sorters">
+        <span class="label">Sort by</span>
+        <select id="sortBy" class="dropdown" aria-label="Sort by">
+          <option value="created">Created</option>
+          <option value="due">Due Date</option>
+          <option value="priority">Priority</option>
+          <option value="status">Status</option>
+        </select>
+        <button id="sortDir" class="toggle" aria-label="Toggle sort direction">▲ Asc</button>
+        <button class="btn secondary" id="clearDone">Clear Completed</button>
+      </div>
+    </div>
+
+    <ul id="taskList" class="list" aria-live="polite"></ul>
+    <div id="empty" class="empty" hidden>No tasks yet. Add your first one ✨</div>
+
+    <footer class="footer">
+      <div>Remaining: <span class="count" id="leftCount">0</span></div>
+      <div>Auto-saved locally (localStorage) • Due Date & Priority • Sorting</div>
+    </footer>
+  </main>
+
+  <script>
+    // ======== Model (Classes & Objects) ========
+    class Task {
+      constructor(text, dueDate = "", priority = "medium") {
+        this.id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+        this.text = text;
+        this.completed = false;
+        this.createdAt = Date.now();
+        this.dueDate = dueDate; // 'YYYY-MM-DD' or ''
+        this.priority = priority; // 'low' | 'medium' | 'high'
+      }
+    }
+
+    class TaskStore {
+      static KEY = "tm_tasks_v2"; // new key
+      static LEGACY_KEYS = ["tm_tasks_v1", "tasks_v2", "tasks"]; // migrate if found
+
+      static all() { return JSON.parse(localStorage.getItem(TaskStore.KEY) || "[]"); }
+      static save(list) { localStorage.setItem(TaskStore.KEY, JSON.stringify(list)); }
+      static add(task) { const list = TaskStore.all(); list.push(task); TaskStore.save(list); return list; }
+      static update(task) { const list = TaskStore.all().map(t => t.id === task.id ? task : t); TaskStore.save(list); return list; }
+      static remove(id) { const list = TaskStore.all().filter(t => t.id !== id); TaskStore.save(list); return list; }
+      static clearCompleted() { const list = TaskStore.all().filter(t => !t.completed); TaskStore.save(list); return list; }
+
+      static migrateIfNeeded(){
+        if(localStorage.getItem(TaskStore.KEY)) return;
+        for(const k of TaskStore.LEGACY_KEYS){
+          const raw = localStorage.getItem(k);
+          if(raw){
+            try{
+              const old = JSON.parse(raw).map(t => ({
+                id: t.id || String(Date.now() + Math.random()),
+                text: t.text,
+                completed: !!t.completed,
+                createdAt: t.createdAt || Date.now(),
+                dueDate: t.dueDate || "",
+                priority: t.priority || "medium"
+              }));
+              TaskStore.save(old); break;
+            }catch{}
+          }
+        }
+      }
+    }
+
+    // ======== State ========
+    const state = { filter: "all", search: "", sortBy: "created", dir: "asc" };
+
+    // ======== Elements ========
+    const els = {
+      input: document.getElementById("taskInput"),
+      due: document.getElementById("dueInput"),
+      prio: document.getElementById("prioInput"),
+      addBtn: document.getElementById("addBtn"),
+      list: document.getElementById("taskList"),
+      empty: document.getElementById("empty"),
+      leftCount: document.getElementById("leftCount"),
+      search: document.getElementById("search"),
+      clearDone: document.getElementById("clearDone"),
+      filterChips: [...document.querySelectorAll(".chip")],
+      sortBy: document.getElementById("sortBy"),
+      sortDir: document.getElementById("sortDir")
+    };
+
+    // ======== Utils ========
+    const cmp = (a,b)=> a<b ? -1 : a>b ? 1 : 0;
+    const prioRank = p => ({low:1, medium:2, high:3})[p] || 2;
+
+    function isOverdue(task){
+      if(!task.dueDate) return false;
+      const today = new Date(); today.setHours(0,0,0,0);
+      return new Date(task.dueDate) < today && !task.completed;
+    }
+
+    // ======== Filtering & Sorting ========
+    function applyFilters(tasks){
+      let res = [...tasks];
+      if (state.filter === "active") res = res.filter(t => !t.completed);
+      if (state.filter === "completed") res = res.filter(t => t.completed);
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        res = res.filter(t => t.text.toLowerCase().includes(q));
+      }
+      // sorting
+      res.sort((A,B)=>{
+        let a,b;
+        switch(state.sortBy){
+          case "due":
+            a = A.dueDate || "9999-12-31";
+            b = B.dueDate || "9999-12-31";
+            break;
+          case "priority":
+            a = prioRank(A.priority);
+            b = prioRank(B.priority);
+            break;
+          case "status":
+            a = A.completed ? 1 : 0;
+            b = B.completed ? 1 : 0;
+            break;
+          case "created":
+          default:
+            a = A.createdAt; b = B.createdAt;
+        }
+        const base = cmp(a,b);
+        return state.dir === "asc" ? base : -base;
+      });
+      return res;
+    }
+
+    // ======== Rendering ========
+    function render(){
+      const tasks = TaskStore.all();
+      const view = applyFilters(tasks);
+      els.list.innerHTML = "";
+      els.empty.hidden = view.length !== 0;
+      els.leftCount.textContent = tasks.filter(t => !t.completed).length;
+
+      view.forEach(task => {
+        const li = document.createElement("li");
+        li.className = "item" + (task.completed ? " completed" : "") + (isOverdue(task) ? " overdue" : "");
+        li.dataset.id = task.id;
+
+        // checkbox
+        const cb = document.createElement("button");
+        cb.className = "checkbox" + (task.completed ? " checked" : "");
+        cb.setAttribute("aria-label", task.completed ? "Uncomplete" : "Complete");
+        cb.innerHTML = task.completed ? "✓" : "";
+        cb.addEventListener("click", () => toggle(task.id));
+
+        // content
+        const wrap = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "text" + (task.completed ? " completed" : "");
+        title.textContent = task.text;
+        title.title = "Double-click to edit";
+        title.addEventListener("dblclick", () => startEdit(task.id, title));
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        const badge = document.createElement("span");
+        badge.className = "badge " + (task.priority === "high" ? "p-high" : task.priority === "medium" ? "p-med" : "p-low");
+        badge.textContent = `Priority: ${task.priority[0].toUpperCase()}${task.priority.slice(1)}`;
+
+        const due = document.createElement("span");
+        due.className = "due" + (isOverdue(task) ? " over" : "");
+        due.textContent = task.dueDate ? `Due: ${task.dueDate}` : "No due date";
+
+        meta.append(badge, due);
+        wrap.append(title, meta);
+
+        // actions
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.className = "iconbtn";
+        editBtn.title = "Edit";
+        editBtn.textContent = "✎";
+        editBtn.addEventListener("click", () => startEdit(task.id, title, true));
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "iconbtn danger";
+        delBtn.title = "Delete";
+        delBtn.textContent = "🗑️";
+        delBtn.addEventListener("click", () => removeTask(task.id));
+
+        actions.append(editBtn, delBtn);
+
+        li.append(cb, wrap, actions);
+        els.list.appendChild(li);
+      });
+    }
+
+    function startEdit(id, titleEl, showFields=false){
+      const tasks = TaskStore.all();
+      const t = tasks.find(x => x.id === id);
+      if(!t) return;
+
+      const container = titleEl.parentElement; // wrapper
+      // Replace title with editable form (inline)
+      const form = document.createElement("div");
+      form.className = "row";
+      form.style.marginTop = "6px";
+
+      const textIn = document.createElement("input");
+      textIn.type = "text"; textIn.value = t.text; textIn.className = "text";
+      textIn.style.flex = "1 1 240px"; textIn.autofocus = true;
+
+      const dateIn = document.createElement("input");
+      dateIn.type = "date"; dateIn.value = t.dueDate || "";
+      dateIn.className = "dropdown";
+
+      const prioIn = document.createElement("select");
+      prioIn.className = "dropdown";
+      prioIn.innerHTML = `<option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>`;
+      prioIn.value = t.priority;
+
+      const ok = document.createElement("button"); ok.className = "btn secondary"; ok.textContent = "Save";
+      const cancel = document.createElement("button"); cancel.className = "iconbtn"; cancel.textContent = "Cancel";
+
+      const commit = ()=>{
+        const txt = textIn.value.trim();
+        if(txt) t.text = txt;
+        t.dueDate = dateIn.value;
+        t.priority = prioIn.value;
+        TaskStore.update(t);
+        render();
+      };
+
+      ok.addEventListener("click", commit);
+      cancel.addEventListener("click", render);
+      textIn.addEventListener("keydown", e=>{ if(e.key==="Enter") commit(); if(e.key==="Escape") render(); });
+
+      // Clear old nodes and insert form
+      container.replaceChildren(form);
+      form.append(textIn, dateIn, prioIn, ok, cancel);
+      textIn.focus();
+      textIn.setSelectionRange(textIn.value.length, textIn.value.length);
+    }
+
+    // ======== Actions ========
+    function add(){
+      const text = els.input.value.trim();
+      if(!text) return;
+      const due = els.due.value;
+      const prio = els.prio.value;
+      TaskStore.add(new Task(text, due, prio));
+      els.input.value = ""; els.due.value = ""; els.prio.value = "medium";
+      render();
+    }
+    function toggle(id){
+      const tasks = TaskStore.all();
+      const t = tasks.find(x => x.id === id);
+      if(!t) return;
+      t.completed = !t.completed;
+      TaskStore.update(t);
+      render();
+    }
+    function removeTask(id){
+      TaskStore.remove(id);
+      render();
+    }
+    function clearCompleted(){
+      TaskStore.clearCompleted();
+      render();
+    }
+
+    // ======== Events ========
+    els.addBtn.addEventListener("click", add);
+    els.input.addEventListener("keydown", e => { if(e.key === "Enter") add(); });
+    els.search.addEventListener("input", e => { state.search = e.target.value; render(); });
+    els.clearDone.addEventListener("click", clearCompleted);
+
+    els.filterChips.forEach(chip=>{
+      chip.addEventListener("click", ()=>{
+        els.filterChips.forEach(c => { c.classList.remove("active"); c.setAttribute("aria-selected","false"); });
+        chip.classList.add("active");
+        chip.setAttribute("aria-selected","true");
+        state.filter = chip.dataset.filter;
+        render();
+      });
+    });
+
+    els.sortBy.addEventListener("change", ()=>{
+      state.sortBy = els.sortBy.value; render();
+    });
+    els.sortDir.addEventListener("click", ()=>{
+      state.dir = state.dir === "asc" ? "desc" : "asc";
+      els.sortDir.textContent = state.dir === "asc" ? "▲ Asc" : "▼ Desc";
+      render();
+    });
+
+    // ======== Boot ========
+    TaskStore.migrateIfNeeded();
+    render();
+  </script>
+</body>
+</html>

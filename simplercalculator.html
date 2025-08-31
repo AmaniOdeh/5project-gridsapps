@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple Calculator</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --key:#1f2937; --text:#e5e7eb;
+      --muted:#94a3b8; --accent:#3b82f6; --danger:#ef4444; --ok:#10b981;
+      --shadow:0 18px 35px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:linear-gradient(120deg,#0b1220,#0f172a 50%,#0b1220);
+      min-height:100dvh; display:grid; place-items:center; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--text); padding:24px;
+    }
+    .calc{
+      width:min(380px, 100%);
+      background:var(--panel);
+      border:1px solid #1f2937;
+      border-radius:20px;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+      animation:pop .25s ease-out;
+    }
+    @keyframes pop{from{transform:scale(.98);opacity:.0} to{transform:scale(1);opacity:1}}
+
+    .display{
+      padding:18px 18px 8px;
+      display:flex; flex-direction:column; gap:8px;
+      background:linear-gradient(180deg, #0e1628, #0b1220);
+      border-bottom:1px solid #1f2937;
+      min-height:100px; justify-content:flex-end;
+    }
+    .history{
+      min-height:24px; color:var(--muted); text-align:right; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    }
+    .result{
+      text-align:right; font-size:38px; letter-spacing:.6px; font-weight:700; overflow:auto;
+    }
+
+    .keys{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+      padding:14px;
+      background:linear-gradient(180deg, #0e1526, #0b1220);
+    }
+    button.key{
+      border:0; border-radius:14px;
+      background:var(--key);
+      color:var(--text);
+      font-size:18px; font-weight:700;
+      padding:16px 12px; cursor:pointer;
+      transition:transform .04s ease, filter .15s ease, background .15s ease;
+      box-shadow: inset 0 0 0 1px #273449;
+    }
+    button.key:active{ transform:translateY(1px) }
+    .op{ background: linear-gradient(180deg,#1c2b45,#172033) }
+    .accent{ background: linear-gradient(180deg,#2863ff,#1f55da) }
+    .ok{ background: linear-gradient(180deg,#16bf93,#10a57e) }
+    .danger{ background: linear-gradient(180deg,#ef5858,#d73d3d) }
+    .wide{ grid-column: span 2; }
+    .ghost{ color:var(--muted) }
+
+    .footer{
+      color:#8aa0bf; text-align:center; font-size:12px; padding:8px 0 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="calc" role="application" aria-label="Simple Calculator">
+    <section class="display" aria-live="polite">
+      <div id="history" class="history"></div>
+      <div id="result" class="result">0</div>
+    </section>
+
+    <section class="keys">
+      <!-- row 1 -->
+      <button class="key ghost" data-action="percent">%</button>
+      <button class="key ghost" data-action="sign">±</button>
+      <button class="key danger" data-action="clear-all">AC</button>
+      <button class="key danger" data-action="clear-entry">C</button>
+
+      <!-- row 2 -->
+      <button class="key" data-value="7">7</button>
+      <button class="key" data-value="8">8</button>
+      <button class="key" data-value="9">9</button>
+      <button class="key op" data-op="÷">÷</button>
+
+      <!-- row 3 -->
+      <button class="key" data-value="4">4</button>
+      <button class="key" data-value="5">5</button>
+      <button class="key" data-value="6">6</button>
+      <button class="key op" data-op="×">×</button>
+
+      <!-- row 4 -->
+      <button class="key" data-value="1">1</button>
+      <button class="key" data-value="2">2</button>
+      <button class="key" data-value="3">3</button>
+      <button class="key op" data-op="−">−</button>
+
+      <!-- row 5 -->
+      <button class="key wide" data-value="0">0</button>
+      <button class="key" data-value=".">.</button>
+      <button class="key op" data-op="+">+</button>
+
+      <!-- row 6 -->
+      <button class="key wide accent" data-action="equals">=</button>
+      <button class="key ok" data-action="backspace">⌫</button>
+      <button class="key ghost" data-action="about">?</button>
+    </section>
+
+    <div class="footer">Keyboard: 0–9 · + − × ÷ · . · Enter · Backspace · Esc</div>
+  </main>
+
+  <script>
+    // ===== Calculator Logic (Object/Class, ES6) =====
+    class Calculator {
+      constructor() {
+        this.resetAll();
+      }
+      resetAll() {
+        this.current = "0";      // current entry (string to handle .)
+        this.prev = null;        // previous number
+        this.op = null;          // pending operator: + − × ÷
+        this.justEvaluated = false;
+      }
+      clearEntry() {
+        this.current = "0";
+      }
+      appendDigit(d) {
+        if (this.justEvaluated && !this.op) { this.current = "0"; this.justEvaluated = false; }
+        if (d === ".") {
+          if (!this.current.includes(".")) this.current += ".";
+          return;
+        }
+        if (this.current === "0") this.current = String(d);
+        else this.current += String(d);
+      }
+      setOperator(nextOp) {
+        if (this.op && !this.justEvaluated) {
+          // chain operations: compute prev op first
+          this.compute();
+        } else {
+          this.prev = parseFloat(this.current);
+        }
+        this.op = nextOp;
+        this.current = "0";
+        this.justEvaluated = false;
+      }
+      toggleSign() {
+        if (this.current === "0") return;
+        this.current = this.current.startsWith("-") ? this.current.slice(1) : "-" + this.current;
+      }
+      percent() {
+        const n = parseFloat(this.current);
+        this.current = String(n / 100);
+      }
+      backspace() {
+        if (this.justEvaluated) return;
+        this.current = this.current.length > 1 ? this.current.slice(0, -1) : "0";
+      }
+      compute() {
+        if (this.op === null || this.prev === null) return;
+        const a = this.prev;
+        const b = parseFloat(this.current);
+
+        const ops = {
+          "+": (x, y) => x + y,
+          "−": (x, y) => x - y,
+          "×": (x, y) => x * y,
+          "÷": (x, y) => {
+            if (y === 0) throw new Error("DIV_ZERO");
+            return x / y;
+          }
+        };
+        try {
+          const res = ops[this.op](a, b);
+          this.current = String(this.#formatNumber(res));
+          this.prev = null;
+          this.op = null;
+          this.justEvaluated = true;
+        } catch (e) {
+          if (e.message === "DIV_ZERO") {
+            this.current = "Cannot divide by 0";
+            this.prev = null; this.op = null;
+            this.justEvaluated = true;
+          } else {
+            this.current = "Error";
+          }
+        }
+      }
+      #formatNumber(n) {
+        // limit very long floats
+        return Math.abs(n) > 1e12 || (Math.abs(n) < 1e-6 && n !== 0)
+          ? Number.parseFloat(n).toExponential(6)
+          : Math.round(n * 1e12) / 1e12;
+      }
+    }
+
+    // ===== DOM Wiring =====
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => [...document.querySelectorAll(sel)];
+    const resultEl = $("#result");
+    const historyEl = $("#history");
+    const calc = new Calculator();
+
+    const updateDisplay = () => {
+      resultEl.textContent = calc.current;
+      historyEl.textContent = calc.prev !== null && calc.op
+        ? `${calc.prev} ${calc.op}`
+        : "";
+    };
+
+    const handleDigit = (v) => {
+      if (v === "." && calc.current.includes(".")) return;
+      calc.appendDigit(v);
+      updateDisplay();
+    };
+
+    const handleOp = (op) => {
+      // prevent setting operator if screen shows error text
+      if (isNaN(parseFloat(calc.current))) return;
+      calc.setOperator(op);
+      updateDisplay();
+    };
+
+    const handleAction = (action) => {
+      const map = {
+        "equals": () => { calc.compute(); },
+        "clear-all": () => { calc.resetAll(); },
+        "clear-entry": () => { calc.clearEntry(); },
+        "sign": () => { calc.toggleSign(); },
+        "percent": () => { calc.percent(); },
+        "backspace": () => { calc.backspace(); },
+        "about": () => alert("Simple Calculator\n• Object-based logic\n• DOM + ES6\n• Division by zero handled")
+      };
+      map[action]?.();
+      updateDisplay();
+    };
+
+    // Button clicks
+    $$(".key").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.value;
+        const op = btn.dataset.op;
+        const action = btn.dataset.action;
+        if (v !== undefined) handleDigit(v);
+        if (op) handleOp(op);
+        if (action) handleAction(action);
+      });
+    });
+
+    // Keyboard support
+    const keyToOp = { "/":"÷", "*":"×", "-":"−", "+":"+" };
+    window.addEventListener("keydown", (e) => {
+      const { key } = e;
+      if ((/^[0-9]$/).test(key)) return handleDigit(key);
+      if (key === ".") return handleDigit(".");
+      if (key in keyToOp) return handleOp(keyToOp[key]);
+      if (key === "Enter" || key === "=") return handleAction("equals");
+      if (key === "Backspace") return handleAction("backspace");
+      if (key === "Escape") return handleAction("clear-all");
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>
