@@ -1,0 +1,34 @@
+{
+  "levels": [
+    {
+      "id": 1,
+      "enemyRate": 0.015,
+      "enemySpeed": [
+        70,
+        120
+      ],
+      "powerRate": 0.0012,
+      "duration": 40
+    },
+    {
+      "id": 2,
+      "enemyRate": 0.022,
+      "enemySpeed": [
+        90,
+        150
+      ],
+      "powerRate": 0.0013,
+      "duration": 45
+    },
+    {
+      "id": 3,
+      "enemyRate": 0.03,
+      "enemySpeed": [
+        120,
+        200
+      ],
+      "powerRate": 0.0015,
+      "duration": 55
+    }
+  ]
+}

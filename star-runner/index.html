@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Star Runner — Arcade Shooter</title>
+  <style>
+    :root{
+      --bg:#0b1220; --bg2:#101826; --panel:#0f172a; --text:#e5e7eb; --muted:#94a3b8;
+      --accent:#60a5fa; --accent2:#34d399; --danger:#f87171; --warn:#fbbf24; --ok:#34d399;
+      --border:#1f2937; --shadow:0 18px 40px rgba(0,0,0,.55);
+    }
+    *{box-sizing:border-box}
+    body{ margin:0; min-height:100vh; background:
+      radial-gradient(900px 300px at 10% -10%, rgba(96,165,250,.08), transparent 60%),
+      radial-gradient(900px 300px at 90% -10%, rgba(52,211,153,.08), transparent 60%),
+      linear-gradient(160deg,var(--bg),var(--bg2));
+      color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+    .wrap{ max-width:1100px; margin:0 auto; padding:18px; display:grid; grid-template-columns: 1fr 320px; gap:18px }
+    @media (max-width:980px){ .wrap{ grid-template-columns: 1fr } }
+    .card{ background:var(--panel); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow); overflow:hidden }
+    .head{ padding:14px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between }
+    .title{ margin:0; font-size:18px; letter-spacing:.3px }
+    .badge{ background:linear-gradient(90deg,var(--accent),var(--accent2)); padding:4px 8px; border-radius:999px; font-weight:800 }
+    .canvasWrap{ position:relative; }
+    canvas{ display:block; width:100%; height:580px; background: radial-gradient(1200px 400px at 50% -10%, rgba(255,255,255,.08), transparent 60%), #000; }
+    .hud{ position:absolute; inset:0; pointer-events:none; padding:12px }
+    .row{ display:flex; gap:10px; align-items:center; }
+    .stat{ background:rgba(0,0,0,.35); border:1px solid var(--border); border-radius:10px; padding:6px 10px; font-weight:800 }
+    .right{ position:absolute; top:12px; right:12px; display:flex; gap:10px }
+    .overlay{ position:absolute; inset:0; display:grid; place-items:center; background:rgba(0,0,0,.55); }
+    .panel{ background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px; min-width:320px; box-shadow:var(--shadow) }
+    .panel h2{ margin:0 0 8px }
+    .muted{ color:var(--muted) }
+    .btn{ all:unset; background:linear-gradient(90deg,var(--accent),var(--accent2)); padding:10px 14px; border-radius:12px; font-weight:900; cursor:pointer }
+    .btn.secondary{ background:transparent; border:1px solid var(--accent); color:var(--accent) }
+    .grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px }
+    .col{ display:flex; flex-direction:column; gap:8px }
+    .opt{ background:rgba(255,255,255,.05); border:1px solid var(--border); border-radius:10px; padding:10px }
+    .opt label{ display:flex; align-items:center; gap:8px; cursor:pointer }
+    .tip{ font-size:12px; color:var(--muted) }
+    .side{ padding:12px }
+    .log{ height:220px; overflow:auto; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:12px; padding:10px; font-size:12px }
+    .k{ background:rgba(255,255,255,.08); padding:2px 6px; border-radius:6px }
+    .footer{ color:var(--muted); font-size:12px; padding:10px 12px }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <h1 class="title">Star Runner — <span class="badge">Arcade Shooter</span></h1>
+        <div class="row">
+          <button id="btnStart" class="btn">Play</button>
+          <button id="btnPause" class="btn secondary">Pause (P)</button>
+        </div>
+      </div>
+      <div class="canvasWrap">
+        <canvas id="game" width="960" height="580"></canvas>
+        <div class="hud">
+          <div class="row">
+            <div id="stScore" class="stat">Score: 0</div>
+            <div id="stHigh" class="stat">High: 0</div>
+            <div id="stLives" class="stat">Lives: 3</div>
+            <div id="stLevel" class="stat">Level: 1</div>
+            <div id="stPower" class="stat">Power: —</div>
+          </div>
+          <div class="right">
+            <div class="stat">Move: <span class="k">←</span> <span class="k">→</span> • Shoot: <span class="k">Space</span></div>
+          </div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div id="ovStart" class="overlay">
+          <div class="panel">
+            <h2>Ready, Pilot?</h2>
+            <p class="muted">Dodge, shoot, collect power-ups. Survive as long as you can.</p>
+            <div class="grid" style="margin:10px 0 12px">
+              <div class="col">
+                <div class="opt"><label><input type="radio" name="difficulty" value="easy" checked> Easy</label></div>
+                <div class="opt"><label><input type="radio" name="difficulty" value="normal"> Normal</label></div>
+                <div class="opt"><label><input type="radio" name="difficulty" value="hard"> Hard</label></div>
+              </div>
+              <div class="col">
+                <div class="opt"><label><input id="chkStars" type="checkbox" checked> Fancy stars</label></div>
+                <div class="opt"><label><input id="chkSfx" type="checkbox" checked> SFX (UI)</label></div>
+              </div>
+            </div>
+            <div class="row">
+              <button id="ovStartPlay" class="btn">Start</button>
+              <button id="ovStartReset" class="btn secondary">Reset High Score</button>
+            </div>
+            <p class="tip" style="margin-top:10px">Tip: press <span class="k">Space</span> to shoot, <span class="k">P</span> to pause.</p>
+          </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="ovPause" class="overlay" style="display:none">
+          <div class="panel">
+            <h2>Paused</h2>
+            <div class="row" style="margin-top:8px">
+              <button id="ovResume" class="btn">Resume</button>
+              <button id="ovRestart" class="btn secondary">Restart</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="ovGameOver" class="overlay" style="display:none">
+          <div class="panel">
+            <h2>Game Over</h2>
+            <p class="muted">Score: <span id="ovScore">0</span> • Best: <span id="ovBest">0</span></p>
+            <div class="row">
+              <button id="ovAgain" class="btn">Play Again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer">ES6 Modules • Async JSON loader • Event Bus • Factory • Closures • localStorage • Error-safe</div>
+    </div>
+
+    <div class="card side">
+      <div class="head" style="border-bottom:0">
+        <h2 class="title" style="font-size:16px">Tips</h2>
+      </div>
+      <ul>
+        <li>Collect <b>green</b> power-ups for <i>double fire</i> (8s).</li>
+        <li><b>Red</b> enemies move fast; <b>yellow</b> wobble.</li>
+        <li>Your best score is saved locally.</li>
+      </ul>
+      <div style="margin-top:8px">
+        <div style="margin:6px 0" class="muted">Event Log</div>
+        <div id="log" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Levels JSON fallback (used if levels.json not found) -->
+  <script id="levels" type="application/json">
+  {
+    "levels":[
+      { "id":1, "enemyRate":0.015, "enemySpeed":[70,120], "powerRate":0.0012, "duration":40 },
+      { "id":2, "enemyRate":0.022, "enemySpeed":[90,150], "powerRate":0.0013, "duration":45 },
+      { "id":3, "enemyRate":0.030, "enemySpeed":[120,200], "powerRate":0.0015, "duration":55 }
+    ]
+  }
+  </script>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
